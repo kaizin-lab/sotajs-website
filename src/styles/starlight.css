@@ -1,0 +1,14 @@
+:root {
+  --sl-font: "Inter", system-ui, -apple-system, sans-serif;
+  --sl-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+}
+
+:root[data-theme="dark"] {
+  --sl-color-accent-low: #083344;
+  --sl-color-accent: #22d3ee;
+  --sl-color-accent-high: #a5f3fc;
+  --sl-color-bg: #0a0e14;
+  --sl-color-bg-nav: #0a0e14;
+  --sl-color-bg-sidebar: #0a0e14;
+  --sl-color-hairline: #21262d;
+}

@@ -1,0 +1,83 @@
+---
+title: defineCore
+description: Compose features and bind adapters.
+draft: false
+---
+
+## Signature
+
+```ts
+function defineCore<TFeatures>(features: TFeatures): Core<TFeatures>;
+```
+
+## Example
+
+```ts
+export const core = defineCore({
+  orders: OrderFeature,
+  auth: AuthFeature,
+}).bind({
+  orders: PostgresOrderAdapter,
+  auth: [JwtAuthAdapter, { secret }],
+});
+
+core.validate();
+```
+
+## Methods
+
+### bind
+
+```ts
+core.bind({
+  orders: PostgresOrderAdapter,
+  auth: new JwtAuthAdapter(config),
+  mail: () => new SmtpAdapter(config),
+});
+```
+
+Accepted adapter specs:
+
+- class;
+- `[Class, ...args]`;
+- ready instance;
+- factory function.
+
+### bindFeatures
+
+Escape hatch for conditional composition:
+
+```ts
+core.bindFeatures(({ orders }) => {
+  orders.bind(process.env.NODE_ENV === "test" ? InMemory : Postgres);
+});
+```
+
+### validate
+
+Throws if any port of any feature is unbound.
+
+```ts
+core.validate();
+```
+
+### dispose
+
+Removes bindings and calls `dispose()`/`close()` on adapters.
+
+```ts
+await core.dispose();
+```
+
+## Rules
+
+- One application instance per process.
+- `bind` is explicit; there is no auto-discovery.
+- The last binding wins.
+- Composition returns `core`, not business API.
+- Tests use `resetDI()` between scenarios.
+
+## Related
+
+- [Composition](/docs/framework/composition/)
+- [Lifecycle](/docs/presentation/lifecycle/)

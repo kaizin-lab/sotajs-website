@@ -1,0 +1,102 @@
+---
+title: CLI
+description: A thin command-line driving adapter.
+draft: false
+---
+
+A CLI command is a driving adapter. It imports use cases and calls them.
+
+## Make it testable
+
+Separate `runCli(argv, io)` from `process.exit()`.
+
+```ts
+export interface CliIo {
+  log(message: string): void;
+  error(message: string): void;
+}
+
+export async function runCli(
+  argv: string[],
+  io: CliIo = console,
+): Promise<number> {
+  const [command, ...args] = argv;
+
+  switch (command) {
+    case "create": {
+      const [roomId, userId, start, end] = args;
+
+      if (!roomId || !userId || !start || !end) {
+        io.error("Usage: booking create <roomId> <userId> <start> <end>");
+        return 2;
+      }
+
+      const result = await createBookingCommand({
+        roomId,
+        userId,
+        start: new Date(start),
+        end: new Date(end),
+      });
+
+      if (!result.success) {
+        io.error(`Error: ${result.error}`);
+        return 1;
+      }
+
+      io.log(`Created ${result.bookingId}`);
+      return 0;
+    }
+
+    default:
+      io.error(`Unknown command: ${command}`);
+      return 2;
+  }
+}
+```
+
+## Entry point
+
+```ts
+import "../booking/booking.composition";
+import { runCli } from "./presentation/cli/booking.cli";
+
+runCli(process.argv.slice(2)).then((code) => {
+  process.exitCode = code;
+});
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---:|---|
+| `0` | Success |
+| `1` | Business or validation error |
+| `2` | Command usage error |
+
+## Tests
+
+```ts
+const io = {
+  log: (message: string) => out.push(message),
+  error: (message: string) => err.push(message),
+};
+
+const code = await runCli(["create", "amber", "user-1", start, end], io);
+
+expect(code).toBe(0);
+expect(io.out[0]).toContain("Created");
+```
+
+No child process, no network.
+
+## Rules
+
+- CLI does not import `core` or infrastructure.
+- Formatting belongs to presentation.
+- Parse arguments into a DTO, not into domain objects.
+- Map use case errors to exit codes and messages.
+- Keep business logic out of the command.
+
+## Reference
+
+- [Booking CLI example](https://github.com/kaizin-lab/sotajs/tree/main/examples/booking-cli)

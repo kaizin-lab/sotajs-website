@@ -1,0 +1,38 @@
+---
+title: Project structure
+description: Canonical layer names and folder layout.
+sidebar:
+  order: 7
+draft: false
+---
+
+```text
+src/
+├── domain/           # Aggregates, entities, value objects
+├── application/      # Use cases, features, DTOs
+├── infrastructure/   # Driven adapters: DB, API, files, SDKs
+├── presentation/     # Driving adapters: HTTP, bot, CLI, workers
+└── composition/      # defineCore + bind + validate
+```
+
+## Rules
+
+1. `application` does not import `presentation`, `infrastructure` or `composition`.
+2. `composition` does not return business API. It returns `core`.
+3. `presentation` calls use cases directly.
+4. `infrastructure` implements ports. `application` does not know concrete adapters.
+5. A new layer or term requires an ADR, not a local convention.
+
+## Forbidden names
+
+- `delivery` — use `presentation`.
+- `app service` / `application service` — application contains only use cases.
+- `facade` in application — use cases are self-contained.
+- controllers/handlers inside `application` — they belong to `presentation`.
+- `scope`, `scope.run`, ambient DI — not part of SotaJS.
+- `createModule`, `defineModule`, `useModule` — not part of SotaJS.
+- output ports — use cases return DTOs.
+
+## Example
+
+See the [Booking example](https://github.com/kaizin-lab/sotajs/tree/main/examples/booking).

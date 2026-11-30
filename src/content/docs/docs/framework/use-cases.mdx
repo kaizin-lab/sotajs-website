@@ -1,0 +1,62 @@
+---
+title: Use cases
+description: Small async functions that orchestrate one business operation.
+sidebar:
+  order: 3
+draft: false
+---
+
+A use case is a plain `async` function. It receives a typed input, resolves a feature with `Feature.use()`, runs domain logic and returns a DTO.
+
+## Command
+
+```ts
+type CreateOrderResult =
+  | { success: true; orderId: string; total: number }
+  | { success: false; error: string };
+
+export const createOrderCommand = async (
+  input: CreateOrderInput,
+): Promise<CreateOrderResult> => {
+  const command = CreateOrderInputSchema.parse(input);
+  const { findUserById, saveOrder } = OrderFeature.use();
+
+  const user = await findUserById({ id: command.userId });
+  if (!user) return { success: false, error: "User not found" };
+
+  const order = Order.create({ ...command, userId: user.id });
+  await saveOrder({ order: order.props });
+
+  return { success: true, orderId: order.id, total: order.props.total };
+};
+```
+
+## Query
+
+```ts
+export const getUserOrdersQuery = async (input: { userId: string }) => {
+  const { findOrdersByUserId } = OrderFeature.use();
+
+  const orders = await findOrdersByUserId(input);
+
+  return {
+    orders: orders.map(toOrderDto),
+    totalCount: orders.length,
+  };
+};
+```
+
+## Rules
+
+- One use case = one business operation.
+- Dependencies come from `Feature.use()`.
+- Expected business failures are returned as a discriminated union.
+- Exceptions are for unexpected failures.
+- The use case returns data; it does not call output ports.
+- The use case does not import HTTP, CLI, Telegram, ORM or `core`.
+
+## Why functions?
+
+Functions are easy to test, compose and call from any transport. There is no command bus, no decorators and no hidden middleware pipeline.
+
+If you later need cross-cutting behavior (metrics, transactions), wrap the use case at the composition/presentation edge. Do not hide it inside the domain.

@@ -1,0 +1,100 @@
+---
+title: Lifecycle
+description: Startup, healthcheck and graceful shutdown.
+draft: false
+---
+
+## Startup order
+
+1. Build the composition root.
+2. Bind driven adapters.
+3. Call `core.validate()`.
+4. Start the transport.
+
+```ts
+import { core } from "../booking/booking.composition";
+import { createHttpApp } from "./presentation/http/app";
+
+core.validate();
+
+export const app = createHttpApp();
+export { core };
+```
+
+If a port is missing, the process fails before the first request.
+
+## Healthcheck
+
+```ts
+app.get("/health", (c) => c.json({ status: "ok" }));
+```
+
+Readiness may check dependencies:
+
+```ts
+app.get("/ready", async (c) => {
+  const ready = await checkDatabase();
+  return ready
+    ? c.json({ status: "ready" })
+    : c.json({ status: "not_ready" }, 503);
+});
+```
+
+`checkDatabase()` lives in presentation/infrastructure, not core.
+
+## Graceful shutdown
+
+1. Stop accepting new requests.
+2. Let in-flight requests finish.
+3. `await core.dispose()`.
+4. Exit.
+
+Bun:
+
+```ts
+const server = Bun.serve({ port, fetch: app.fetch });
+
+async function shutdown() {
+  await server.stop();
+  await core.dispose();
+  process.exit(0);
+}
+
+process.on("SIGTERM", () => void shutdown());
+```
+
+Node:
+
+```ts
+const server = serve({ fetch: app.fetch, port });
+
+server.close(async () => {
+  await core.dispose();
+  process.exit(0);
+});
+```
+
+## Dispose contract
+
+`core.dispose()`:
+
+- removes port bindings;
+- calls `dispose()` on an adapter if present;
+- otherwise calls `close()`.
+
+```ts
+class PostgresAdapter {
+  async dispose() {
+    await this.pool.end();
+  }
+}
+```
+
+## Not in core
+
+- async init;
+- healthcheck;
+- request scope;
+- restart without a new process.
+
+Async initialization belongs to the adapter constructor/factory or a lazy first use. A richer lifecycle would require a new design decision.

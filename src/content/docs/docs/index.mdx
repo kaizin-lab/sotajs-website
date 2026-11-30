@@ -1,0 +1,74 @@
+---
+title: Introduction
+description: SotaJS is a domain-first TypeScript framework for business logic.
+draft: false
+---
+
+SotaJS is a TypeScript framework for building backend applications around **business logic**, not infrastructure.
+
+Most frameworks start with a router, a module system, a DI container and an ORM. SotaJS starts with:
+
+1. a **domain model** that protects its invariants;
+2. a **use case** that expresses one business operation;
+3. an explicit **feature contract** for infrastructure;
+4. an explicit **composition root** that wires adapters.
+
+HTTP, databases, Telegram, CLI and queues are outside the core. They are adapters.
+
+## One canonical path
+
+```ts
+// 1. Declare a contract
+export const OrderFeature = defineFeature({
+  saveOrder: port<(order: OrderDto) => void>(),
+  findOrderById: port<(id: string) => OrderDto | null>(),
+});
+
+// 2. Use it in a use case
+export const createOrderCommand = async (input: CreateOrderInput) => {
+  const { saveOrder } = OrderFeature.use();
+
+  const order = Order.create(input);
+  await saveOrder({ order: order.props });
+
+  return { success: true, orderId: order.id };
+};
+
+// 3. Compose the application
+export const core = defineCore({ orders: OrderFeature }).bind({
+  orders: PostgresOrderAdapter,
+});
+
+core.validate();
+```
+
+No decorators. No reflection. No hidden dependency graph.
+
+## What SotaJS gives you
+
+- **Rich domain models** — `Aggregate`, `Entity`, `ValueObject`, `BrandedId`.
+- **Validation modes** — Zod, ArkType, or a plain `validate` function.
+- **Invariants** — checked on creation and after every action.
+- **Features** — one cohesive port contract per business area.
+- **Explicit DI** — `Feature.use()` is a service locator, not a container.
+- **Composition** — `defineCore(...).bind(...)`, `validate()`, `dispose()`.
+- **Platform independence** — use cases return DTOs. Transport is external.
+
+## What SotaJS does not give you
+
+SotaJS is not a full-stack framework. You bring:
+
+- HTTP framework (we recommend [Hono](/docs/transport/http/));
+- database and ORM;
+- event bus, outbox, retries;
+- auth, observability, rate limiting.
+
+This is intentional: those concerns change more often than your business rules.
+
+## Where to go next
+
+- [Quick start](/docs/quick-start/) — build a minimal feature end to end.
+- [Domain](/docs/framework/domain/) — aggregates, entities, value objects.
+- [Features](/docs/framework/features/) — ports and contracts.
+- [Composition](/docs/framework/composition/) — wiring and lifecycle.
+- [HTTP with Hono](/docs/transport/http/) — canonical transport example.

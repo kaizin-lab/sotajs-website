@@ -1,0 +1,30 @@
+---
+title: Examples
+description: Runnable SotaJS examples for domain, HTTP, CLI and Telegram.
+draft: false
+sidebar:
+  order: 2
+---
+
+All examples live in the main repository:
+
+- [Booking domain](https://github.com/kaizin-lab/sotajs/tree/main/examples/booking) — canonical domain + use cases + composition.
+- [Booking HTTP](https://github.com/kaizin-lab/sotajs/tree/main/examples/booking-http) — Hono driving adapter, Bun/Node entrypoints, `app.request()` tests.
+- [Booking CLI](https://github.com/kaizin-lab/sotajs/tree/main/examples/booking-cli) — thin CLI with exit codes and fake `io` tests.
+- [Booking Telegram](https://github.com/kaizin-lab/sotajs/tree/main/examples/booking-telegram) — pure handlers, grammy wiring, fake `ctx` tests.
+- [Pizza shop](https://github.com/kaizin-lab/sotajs/tree/main/examples/pizza-shop) — switching adapters without changing use cases.
+- [TG Paywall](https://github.com/kaizin-lab/sotajs/tree/main/examples/tg-paywall) — larger real-world bot with SQLite/Postgres and payments.
+
+## Run tests
+
+```bash
+bun test lib examples/booking examples/booking-http examples/booking-cli examples/booking-telegram
+```
+
+## What the examples prove
+
+- Use cases do not know about transport.
+- Driving adapters import use cases directly.
+- Driven adapters implement feature contracts.
+- Composition is explicit.
+- The same domain works from HTTP, CLI, Telegram and tests.

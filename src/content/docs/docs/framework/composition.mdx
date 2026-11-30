@@ -1,0 +1,84 @@
+---
+title: Composition
+description: defineCore, bind, validate and dispose.
+sidebar:
+  order: 4
+draft: false
+---
+
+The composition root is the only place that knows the full feature set and the concrete adapters.
+
+```ts
+// composition/app.composition.ts
+import { defineCore } from "@sotajs/core";
+import { OrderFeature } from "../application/order.feature";
+import { AuthFeature } from "../application/auth.feature";
+import { PostgresOrderAdapter } from "../infrastructure/postgres-order.adapter";
+import { JwtAuthAdapter } from "../infrastructure/jwt-auth.adapter";
+
+export const core = defineCore({
+  orders: OrderFeature,
+  auth: AuthFeature,
+}).bind({
+  orders: PostgresOrderAdapter,
+  auth: [JwtAuthAdapter, { secret: process.env.JWT_SECRET! }],
+});
+
+core.validate();
+```
+
+## bind variants
+
+```ts
+core.bind({
+  orders: PostgresOrderAdapter,                  // class
+  auth: [JwtAuthAdapter, { secret }],            // class + args
+  mail: new SmtpMailAdapter(config),             // ready instance
+  payments: () => new StripeAdapter(key),        // factory
+});
+```
+
+## bindFeatures
+
+Use `bindFeatures` only for conditional composition:
+
+```ts
+core.bindFeatures(({ orders, auth }) => {
+  if (process.env.NODE_ENV === "test") {
+    orders.bind(InMemoryOrderAdapter);
+    auth.bind(FakeAuthAdapter);
+  } else {
+    orders.bind(PostgresOrderAdapter);
+    auth.bind(JwtAuthAdapter);
+  }
+});
+```
+
+## validate
+
+`validate()` checks that every port of every feature is bound. Call it before the transport starts.
+
+```ts
+core.validate();
+// throws: Unbound ports: orders.findById, orders.save
+```
+
+## dispose
+
+`dispose()` unbinds ports and calls `dispose()` or `close()` on adapters.
+
+```ts
+class PostgresAdapter {
+  async dispose() {
+    await this.pool.end();
+  }
+}
+
+await core.dispose();
+```
+
+## One process, one application
+
+SotaJS uses one process-local DI store. One application instance per process. For tests, call `resetDI()` between scenarios.
+
+If you need multiple isolated application instances in one process, that requires a separate design discussion, not a hidden scope.

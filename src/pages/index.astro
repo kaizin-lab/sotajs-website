@@ -10,7 +10,7 @@ function getProduct(id: ProductId) { ... }
 assignToUser(productId); // compiles. runtime bug.
 getProduct(userId);      // compiles. another bug.`;
 
-const brandedIdWith = `import { createBrandedId } from '@sotajs/ddd';
+const brandedIdWith = `import { createBrandedId } from '@sotajs/core';
 
 const UserId = createBrandedId({
   brand: 'UserId',
@@ -160,7 +160,7 @@ order.actions.confirm();
 // Error: Cannot confirm unpaid order`;
 
 const fullEntity = `import { z } from 'zod';
-import { createEntity } from '@sotajs/ddd';
+import { createEntity } from '@sotajs/core';
 
 const UserProfileSchema = z.object({
   id: z.string().uuid(),
@@ -212,7 +212,7 @@ export const updateProfile = async (
 
 ---
 
-<BaseLayout title="sotajs/ddd" description="Tactical DDD for Node.js / TypeScript — four functions, zero lock-in.">
+<BaseLayout title="Domain-first TypeScript framework" description="SotaJS puts business logic first: rich domain models, explicit feature contracts, no infrastructure magic.">
 
 <style>
   h1 { font-size: 2.8rem; font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; margin-bottom: 16px; }
@@ -259,7 +259,7 @@ export const updateProfile = async (
 
 <!-- ═══════════ HERO ═══════════ -->
 <section class="max-w-[960px] mx-auto px-6 pt-24 pb-16 sm:pt-32 sm:pb-18">
-  <p class="label">@sotajs/ddd</p>
+  <p class="label">@sotajs/core</p>
   <h1>Tactical DDD was designed for<br/>a runtime <span style="color: var(--color-accent);">Node doesn't provide</span></h1>
   <p class="sub">
     Nominal typing, real encapsulation, rich domain models — DDD patterns assume a Java/C# runtime.
@@ -288,7 +288,7 @@ export const updateProfile = async (
     </div>
     <div class="col">
       <div class="chrome">
-        <div class="chrome-bar"><span class="chrome-dot r"></span><span class="chrome-dot y"></span><span class="chrome-dot g"></span><span class="chrome-fname">with @sotajs/ddd</span></div>
+        <div class="chrome-bar"><span class="chrome-dot r"></span><span class="chrome-dot y"></span><span class="chrome-dot g"></span><span class="chrome-fname">with @sotajs/core</span></div>
         <pre class="!border-0 !rounded-none !m-0 !p-5 text-sm"><code>{brandedIdWith}</code></pre>
       </div>
     </div>
@@ -326,7 +326,7 @@ export const updateProfile = async (
     </div>
     <div class="col">
       <div class="chrome" style="margin-bottom: 16px;">
-        <div class="chrome-bar"><span class="chrome-dot r"></span><span class="chrome-dot y"></span><span class="chrome-dot g"></span><span class="chrome-fname">with @sotajs/ddd</span></div>
+        <div class="chrome-bar"><span class="chrome-dot r"></span><span class="chrome-dot y"></span><span class="chrome-dot g"></span><span class="chrome-fname">with @sotajs/core</span></div>
         <pre class="!border-0 !rounded-none !m-0 !p-5 text-sm"><code>{encapsWith}</code></pre>
       </div>
     </div>
@@ -361,7 +361,7 @@ export const updateProfile = async (
       <pre class="!border-0 !rounded-none !m-0 !p-5 text-sm"><code>{manualClass}</code></pre>
     </div>
     <div class="contrast-col">
-      <span class="contrast-label good">@sotajs/ddd — 3 fields of config</span>
+      <span class="contrast-label good">@sotajs/core — 3 fields of config</span>
       <pre class="!border-0 !rounded-none !m-0 !p-5 text-sm"><code>{configEntity}</code></pre>
     </div>
   </div>
@@ -384,7 +384,7 @@ export const updateProfile = async (
     </div>
     <div class="col">
       <div class="chrome" style="margin-bottom: 16px;">
-        <div class="chrome-bar"><span class="chrome-dot r"></span><span class="chrome-dot y"></span><span class="chrome-dot g"></span><span class="chrome-fname">with @sotajs/ddd — required</span></div>
+        <div class="chrome-bar"><span class="chrome-dot r"></span><span class="chrome-dot y"></span><span class="chrome-dot g"></span><span class="chrome-fname">with @sotajs/core — required</span></div>
         <pre class="!border-0 !rounded-none !m-0 !p-5 text-sm"><code>{invariantsWith}</code></pre>
       </div>
     </div>
@@ -454,8 +454,8 @@ export const updateProfile = async (
 <!-- ═══════════ CTA ═══════════ -->
 <section class="max-w-[960px] mx-auto px-6 py-16 sm:py-20 border-t border-border-muted">
   <div class="cta-block">
-    <pre class="inline-block bg-bg-code border border-border-default rounded-md px-5 py-3 font-mono text-sm mb-4"><code>npm install @sotajs/ddd</code></pre>
-    <p class="text-text-muted text-sm">TypeScript ^5.0 · Zero dependencies · Works with Zod, ArkType, Valibot · <a href="https://github.com/kaizin-lab/sotajs-ddd" class="text-accent hover:underline">GitHub</a></p>
+    <pre class="inline-block bg-bg-code border border-border-default rounded-md px-5 py-3 font-mono text-sm mb-4"><code>npm install @sotajs/core</code></pre>
+    <p class="text-text-muted text-sm">TypeScript ^5.0 · Zero dependencies · Works with Zod, ArkType, Valibot · <a href="https://github.com/kaizin-lab/sotajs" class="text-accent hover:underline">GitHub</a></p>
   </div>
 </section>
 

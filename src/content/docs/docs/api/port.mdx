@@ -1,0 +1,52 @@
+---
+title: port
+description: Declare an infrastructure function contract.
+draft: false
+---
+
+## Signature
+
+```ts
+function port<T extends (...args: any[]) => any>(name?: string): Port<T>;
+```
+
+## Example
+
+```ts
+export const OrderFeature = defineFeature({
+  saveOrder: port<(order: OrderDto) => void>("orders.saveOrder"),
+  findOrderById: port<(id: string) => OrderDto | null>(),
+});
+```
+
+## Signature rules
+
+Write the **synchronous** signature:
+
+```ts
+port<(id: string) => OrderDto | null>()
+```
+
+Do not write `Promise`:
+
+```ts
+// Wrong: adapters become Promise<Promise<T>>
+port<(id: string) => Promise<OrderDto | null>>()
+```
+
+SotaJS adds `Promise` to the adapter type automatically.
+
+## Optional name
+
+A name improves diagnostics:
+
+```ts
+port<(id: string) => OrderDto | null>("orders.findById")
+```
+
+Without a name, the feature key is used in `Feature.use()` errors.
+
+## Related
+
+- [defineFeature](/docs/api/define-feature/)
+- [Features and ports](/docs/framework/features/)

@@ -1,0 +1,112 @@
+---
+title: Telegram
+description: Pure handlers around use cases, with grammy at the edge.
+draft: false
+---
+
+A Telegram bot is a driving adapter. Handlers call use cases, receive DTOs and format replies.
+
+```text
+grammy → handler → use case → port ← driven adapter
+```
+
+## Keep grammy at the edge
+
+Do not import grammy types into application/domain. Define the minimal context your handler needs.
+
+```ts
+export interface TelegramContext {
+  readonly from?: { id: number | string } | undefined;
+  reply(text: string): Promise<unknown> | unknown;
+}
+```
+
+Grammy `Context` matches this structurally.
+
+## Handler
+
+```ts
+export async function handleCreateBooking(
+  ctx: TelegramContext,
+  input: { roomId: string; start: Date; end: Date },
+) {
+  const result = await createBookingCommand({
+    roomId: input.roomId,
+    userId: String(ctx.from?.id ?? "anonymous"),
+    start: input.start,
+    end: input.end,
+  });
+
+  if (!result.success) {
+    await ctx.reply(`❌ ${result.error}`);
+    return result;
+  }
+
+  await ctx.reply(
+    `✅ Booking created\nID: ${result.bookingId}\nTotal: ${result.totalCost}`,
+  );
+
+  return result;
+}
+```
+
+## Wiring
+
+```ts
+import { Bot } from "grammy";
+import "../booking/booking.composition";
+import { handleCreateBooking } from "./presentation/telegram/booking.handlers";
+
+const bot = new Bot(process.env.BOT_TOKEN!);
+
+bot.command("book", async (ctx) => {
+  const [roomId, start, end] = ctx.match.split(/\s+/);
+
+  if (!roomId || !start || !end) {
+    return ctx.reply("Usage: /book <roomId> <start> <end>");
+  }
+
+  await handleCreateBooking(ctx, {
+    roomId,
+    start: new Date(start),
+    end: new Date(end),
+  });
+});
+
+bot.start();
+```
+
+## Tests
+
+```ts
+function createCtx(userId = 123) {
+  const replies: string[] = [];
+
+  return {
+    from: { id: userId },
+    replies,
+    reply: (text: string) => {
+      replies.push(text);
+    },
+  };
+}
+
+const ctx = createCtx();
+await handleCreateBooking(ctx, { roomId: "amber", start, end });
+
+expect(ctx.replies[0]).toContain("Booking created");
+```
+
+No Telegram API in tests.
+
+## Rules
+
+- Handlers do not import `core`, `Feature.use()` or infrastructure.
+- `userId` comes from `ctx.from.id` and is passed explicitly.
+- Formatting, emoji, buttons and localization live in presentation.
+- Do not store business state in the bot session. Session is UI state.
+- Long operations: reply first, then run the use case.
+
+## Reference
+
+- [Booking Telegram example](https://github.com/kaizin-lab/sotajs/tree/main/examples/booking-telegram)

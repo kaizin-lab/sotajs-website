@@ -1,0 +1,108 @@
+---
+title: Migrating to 0.5
+description: From createPort/usePort and output ports to defineFeature/Feature.use.
+draft: false
+---
+
+## Summary
+
+0.5 keeps one public path:
+
+```text
+port → defineFeature → Feature.use → defineCore
+```
+
+## Before / after
+
+| Before | After |
+|---|---|
+| `createPort<T>()` | `port<T>()` inside `defineFeature` |
+| separate `*.ports.ts` file | inline ports in `*.feature.ts` |
+| `usePort(port)` | `Feature.use()` |
+| `usePorts({ ... })` | `Feature.use()` |
+| `setPortAdapter(port, adapter)` | `core.bind({ feature: Adapter })` |
+| output ports | return DTO / result union |
+
+## Ports
+
+Before:
+
+```ts
+export const saveOrderPort = createPort<(order: OrderDto) => void>();
+
+export const OrderFeature = defineFeature({
+  saveOrder: saveOrderPort,
+});
+```
+
+After:
+
+```ts
+export const OrderFeature = defineFeature({
+  saveOrder: port<(order: OrderDto) => void>(),
+});
+```
+
+## Use case
+
+Before:
+
+```ts
+const saveOrder = usePort(saveOrderPort);
+await saveOrder(order);
+```
+
+After:
+
+```ts
+const { saveOrder } = OrderFeature.use();
+await saveOrder({ order: order.props });
+```
+
+## Composition
+
+Before:
+
+```ts
+setPortAdapter(saveOrderPort, saveOrderAdapter);
+```
+
+After:
+
+```ts
+defineCore({ orders: OrderFeature }).bind({
+  orders: PostgresOrderAdapter,
+});
+```
+
+## Output ports
+
+Before:
+
+```ts
+await orderCreatedPort({ orderId: order.id });
+return;
+```
+
+After:
+
+```ts
+return { success: true, orderId: order.id };
+```
+
+## Public API
+
+Public exports from `@sotajs/core`:
+
+- `port`
+- `defineFeature`
+- `defineCore`
+- domain factories
+- `resetDI` (test utility)
+
+`createPort`, `usePort`, `usePorts`, `setPortAdapter` and module APIs are internal or removed.
+
+## Related
+
+- [Quick start](/docs/quick-start/)
+- [Composition](/docs/framework/composition/)

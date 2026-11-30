@@ -1,0 +1,72 @@
+---
+title: Adapters
+description: Driving adapters call use cases. Driven adapters implement ports.
+sidebar:
+  order: 5
+draft: false
+---
+
+SotaJS uses two kinds of adapters.
+
+## Driven adapters
+
+A driven adapter implements a feature contract. The use case calls it through a port.
+
+```ts
+export class PostgresOrderAdapter
+  implements FeaturePorts<typeof OrderFeature>
+{
+  async saveOrder(input: { order: OrderDto }) {
+    await this.db.insert("orders", input.order);
+  }
+
+  async findOrderById(input: { id: string }) {
+    return this.db.findOne("orders", input.id);
+  }
+}
+```
+
+Bind it in the composition root:
+
+```ts
+core.bind({ orders: PostgresOrderAdapter });
+```
+
+## Driving adapters
+
+A driving adapter calls a use case. It is not a `FeaturePorts` implementation and does not need `bind`.
+
+Examples:
+
+- HTTP route handler;
+- CLI command;
+- Telegram handler;
+- worker message handler;
+- test.
+
+```ts
+bookingRoutes.post("/", async (c) => {
+  const result = await createBookingCommand(await c.req.json());
+  return result.success ? c.json(result, 201) : c.json(result, 409);
+});
+```
+
+The dependency direction is:
+
+```text
+driving adapter → use case → port ← driven adapter
+```
+
+## Rules
+
+- Driving adapters may import use cases.
+- Use cases may not import driving adapters.
+- Driving adapters do not call `Feature.use()`.
+- Driven adapters do not contain business rules.
+- Only the composition root knows both sides.
+
+## Next
+
+- [HTTP with Hono](/docs/transport/http/)
+- [CLI](/docs/transport/cli/)
+- [Telegram](/docs/transport/telegram/)

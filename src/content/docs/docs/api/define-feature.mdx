@@ -1,0 +1,50 @@
+---
+title: defineFeature
+description: Declare a cohesive port contract.
+draft: false
+---
+
+## Signature
+
+```ts
+function defineFeature<T extends Record<string, Port<any>>>(
+  ports: T,
+): Feature<T>;
+```
+
+## Example
+
+```ts
+import { defineFeature, port } from "@sotajs/core";
+
+export const OrderFeature = defineFeature({
+  saveOrder: port<(order: OrderDto) => void>(),
+  findOrderById: port<(id: string) => OrderDto | null>(),
+});
+```
+
+## Rules
+
+- Declare ports inline with `port<T>()`.
+- The key is the adapter method name and the name returned by `Feature.use()`.
+- The port signature is synchronous; adapters return `Promise`.
+- `use` is a reserved key.
+- Do not wrap a feature in a factory.
+
+## Result
+
+`defineFeature` returns a `Feature<T>`:
+
+```ts
+OrderFeature.saveOrder; // port token
+OrderFeature.findOrderById; // port token
+OrderFeature.use(); // resolved adapters
+```
+
+`use` is non-enumerable, so spreading a feature keeps only ports.
+
+## Related
+
+- [Features and ports](/docs/framework/features/)
+- [Feature.use](/docs/api/feature-use/)
+- [defineCore](/docs/api/define-core/)

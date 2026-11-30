@@ -1,0 +1,82 @@
+---
+title: CQRS
+description: Commands, queries and returned DTOs without a command bus.
+sidebar:
+  order: 6
+draft: false
+---
+
+SotaJS uses CQRS as a convention, not as a framework subsystem.
+
+## Commands
+
+Commands change state and return a result.
+
+```ts
+export const cancelBookingCommand = async (input: CancelBookingInput) => {
+  const { findBookingById, updateBooking } = BookingFeature.use();
+
+  const data = await findBookingById({ bookingId: input.bookingId });
+  if (!data) return { success: false as const, error: "Not found" };
+
+  const booking = Booking.create(data);
+  booking.actions.cancel(input.reason);
+
+  await updateBooking({ booking: booking.props });
+
+  return { success: true as const, bookingId: booking.id };
+};
+```
+
+## Queries
+
+Queries read data and return a DTO.
+
+```ts
+export const getRoomScheduleQuery = async (input: {
+  roomId: string;
+  date?: Date;
+}) => {
+  const { findBookingsByRoom } = BookingFeature.use();
+  const bookings = await findBookingsByRoom({ roomId: input.roomId });
+
+  return {
+    roomId: input.roomId,
+    bookings: bookings.map(toBookingDto),
+    totalBookedHours: sumHours(bookings),
+  };
+};
+```
+
+## No output ports
+
+Use cases return values. They do not communicate through semantic output ports.
+
+```ts
+// Canonical
+return { success: true, orderId: order.id };
+
+// Not SotaJS
+await orderCreatedPort({ orderId: order.id });
+return;
+```
+
+## No command bus
+
+There is no `CommandBus`, `QueryBus` or `dispatch()` in the core. Use cases are functions. Import and call them directly from a driving adapter.
+
+If you need a bus for a distributed system, build it as an adapter/recipe outside the core.
+
+## Testing
+
+Commands and queries are easy to test because they are plain functions. Bind test adapters, call the function, assert the returned DTO.
+
+```ts
+resetDI();
+defineCore({ bookings: BookingFeature }).bind({
+  bookings: InMemoryBookingAdapter,
+});
+
+const result = await cancelBookingCommand({ bookingId, reason: "test" });
+expect(result.success).toBe(true);
+```

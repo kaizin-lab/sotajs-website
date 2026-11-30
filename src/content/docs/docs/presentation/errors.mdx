@@ -1,0 +1,81 @@
+---
+title: Error mapping
+description: Translate use case results and exceptions into transport errors.
+draft: false
+---
+
+Domain and application do not know about HTTP, CLI or Telegram.
+
+Use cases return result unions for expected business failures. Presentation maps them.
+
+## HTTP
+
+```ts
+bookingRoutes.post(
+  "/",
+  zValidator("json", CreateBookingBody, (result, c) => {
+    if (!result.success) {
+      return errorResponse(c, 400, "VALIDATION_ERROR", "Invalid request body");
+    }
+  }),
+  async (c) => {
+    const result = await createBookingCommand(c.req.valid("json"));
+
+    if (!result.success) {
+      return errorResponse(c, 409, "BOOKING_REJECTED", result.error);
+    }
+
+    return c.json(result, 201);
+  },
+);
+```
+
+```ts
+export function errorResponse(
+  c: Context,
+  status: 400 | 401 | 403 | 404 | 409 | 422 | 500,
+  code: string,
+  message: string,
+) {
+  return c.json({ error: { code, message } }, status);
+}
+```
+
+## Status table
+
+| Situation | HTTP | Code |
+|---|---:|---|
+| Invalid request shape | 400 | `VALIDATION_ERROR` |
+| Missing authentication | 401 | `UNAUTHENTICATED` |
+| Missing permission | 403 | `FORBIDDEN` |
+| Entity not found | 404 | `NOT_FOUND` |
+| Business conflict | 409 | `CONFLICT` |
+| Business validation | 422 | `UNPROCESSABLE` |
+| Unexpected error | 500 | `INTERNAL_ERROR` |
+
+## Rules
+
+- Do not expose stack traces.
+- Use a stable `code` for clients and a human `message`.
+- Do not map every error to 500.
+- Do not map errors inside domain/application.
+- Prefer explicit branches over string matching on error messages.
+- If errors grow, introduce `DomainError` with a `code`.
+
+## CLI
+
+```ts
+if (!result.success) {
+  io.error(`Error: ${result.error}`);
+  return 1;
+}
+```
+
+## Telegram
+
+```ts
+if (!result.success) {
+  await ctx.reply(`❌ ${result.error}`);
+  return result;
+}
+```

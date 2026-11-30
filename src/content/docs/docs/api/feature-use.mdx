@@ -1,0 +1,45 @@
+---
+title: Feature.use
+description: Resolve all ports of a feature in a use case.
+draft: false
+---
+
+## Signature
+
+```ts
+feature.use(): FeaturePorts<typeof feature>
+```
+
+## Example
+
+```ts
+export const createOrderCommand = async (input: CreateOrderInput) => {
+  const { saveOrder, findOrderById } = OrderFeature.use();
+
+  // ...
+};
+```
+
+## Behavior
+
+- Resolves every port in the feature.
+- Throws if any port is unbound.
+- Error message includes the feature port key.
+- Does not cache the result: resolution happens at call time.
+
+## Do not
+
+```ts
+const saveOrder = usePort(saveOrderPort); // not public API
+```
+
+Use the feature contract:
+
+```ts
+const { saveOrder } = OrderFeature.use();
+```
+
+## Related
+
+- [defineFeature](/docs/api/define-feature/)
+- [Features and ports](/docs/framework/features/)

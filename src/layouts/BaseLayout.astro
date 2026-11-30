@@ -13,7 +13,7 @@ const { title, description } = Astro.props;
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{title} — sotajs/ddd</title>
+  <title>{title} — SotaJS</title>
   {description && <meta name="description" content={description} />}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,12 +25,12 @@ const { title, description } = Astro.props;
     <div class="max-w-[960px] mx-auto h-full flex items-center justify-between px-6">
       <a href={Astro.site?.toString() ?? "/"} class="flex items-center gap-2 font-semibold text-text-primary no-underline hover:text-accent transition-colors">
         <span class="text-accent font-mono text-lg">◇</span>
-        <span class="tracking-tight">sotajs/ddd</span>
+        <span class="tracking-tight">SotaJS</span>
       </a>
       <div class="flex items-center gap-6 text-sm">
-        <a href="/docs/getting-started/" class="text-text-secondary hover:text-text-primary transition-colors">Docs</a>
+        <a href="/docs/" class="text-text-secondary hover:text-text-primary transition-colors">Docs</a>
         <a href="/docs/api/entity/" class="text-text-secondary hover:text-text-primary transition-colors">API</a>
-        <a href="https://github.com/kaizin-lab/sotajs-ddd" class="text-text-secondary hover:text-text-primary transition-colors" target="_blank">GitHub</a>
+        <a href="https://github.com/kaizin-lab/sotajs" class="text-text-secondary hover:text-text-primary transition-colors" target="_blank">GitHub</a>
       </div>
     </div>
   </nav>
@@ -39,7 +39,7 @@ const { title, description } = Astro.props;
   </main>
   <footer class="border-t border-border-muted py-8 mt-16">
     <div class="max-w-[960px] mx-auto px-6 text-sm text-text-muted flex flex-col sm:flex-row justify-between gap-2">
-      <span>sotajs/ddd — domain enforcement for TypeScript</span>
+      <span>SotaJS — business logic first</span>
       <span>MIT License</span>
     </div>
   </footer>

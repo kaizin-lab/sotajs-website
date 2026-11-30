@@ -1,0 +1,76 @@
+---
+title: Features and ports
+description: How SotaJS declares infrastructure contracts.
+sidebar:
+  order: 2
+draft: false
+---
+
+A **feature** is a named set of ports that describes one cohesive contract between application and infrastructure.
+
+A **port** is a function signature. The framework wraps the adapter result in a `Promise`.
+
+## Declare ports inline
+
+```ts
+import { defineFeature, port } from "@sotajs/core";
+
+export const BookingFeature = defineFeature({
+  saveBooking: port<(input: { booking: BookingDto }) => void>(),
+  findBookingById: port<
+    (input: { bookingId: string }) => BookingDto | null
+  >(),
+  findBookingsByRoom: port<
+    (input: { roomId: string }) => BookingDto[]
+  >(),
+});
+```
+
+Rules:
+
+- write the **synchronous** signature; SotaJS adds `Promise` for adapters;
+- the key is the adapter method name and the name the use case receives;
+- declare ports inside `defineFeature`, not in a separate `*.ports.ts` file;
+- do not wrap `defineFeature` in a factory.
+
+## Use the whole feature
+
+```ts
+export const createBookingCommand = async (input: CreateBookingInput) => {
+  const { saveBooking, findBookingsByRoom } = BookingFeature.use();
+
+  // ...
+};
+```
+
+`Feature.use()` resolves all ports at call time. If a port is not bound, it throws with the port key.
+
+## Adapter completeness
+
+```ts
+import type { FeaturePorts } from "@sotajs/core";
+
+export class InMemoryBookingAdapter
+  implements FeaturePorts<typeof BookingFeature>
+{
+  async saveBooking(input: { booking: BookingDto }) {}
+  async findBookingById(input: { bookingId: string }) {
+    return null;
+  }
+  async findBookingsByRoom(input: { roomId: string }) {
+    return [];
+  }
+}
+```
+
+The compiler will reject an adapter that misses a port or changes its signature.
+
+## What a feature is not
+
+A feature is not a NestJS module. It has no imports/exports, no lifecycle and no visibility boundary. Those concerns belong to the composition root.
+
+## Next
+
+- [Use cases](/docs/framework/use-cases/)
+- [Composition](/docs/framework/composition/)
+- [Adapters](/docs/framework/adapters/)

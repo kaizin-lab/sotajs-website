@@ -1,0 +1,140 @@
+---
+title: Quick start
+description: Build a minimal SotaJS feature, use case, adapter and composition root.
+sidebar:
+  order: 1
+draft: false
+---
+
+This is the smallest complete path: domain object → port contract → use case → adapter → composition.
+
+## 1. Domain
+
+```ts
+import { z } from "zod";
+import { createAggregate } from "@sotajs/core";
+
+const OrderSchema = z.object({
+  id: z.string().uuid(),
+  userId: z.string(),
+  total: z.number().nonnegative(),
+  status: z.enum(["pending", "confirmed"]),
+});
+
+export const Order = createAggregate({
+  name: "Order",
+  schema: OrderSchema,
+  invariants: [
+    (props) => {
+      if (props.total < 0) throw new Error("Total cannot be negative");
+    },
+  ],
+  actions: {
+    confirm: (props) => {
+      if (props.status !== "pending") {
+        throw new Error("Only pending orders can be confirmed");
+      }
+      props.status = "confirmed";
+    },
+  },
+});
+```
+
+## 2. Feature contract
+
+```ts
+import { defineFeature, port } from "@sotajs/core";
+
+export type OrderDto = {
+  id: string;
+  userId: string;
+  total: number;
+  status: "pending" | "confirmed";
+};
+
+export const OrderFeature = defineFeature({
+  saveOrder: port<(order: OrderDto) => void>(),
+  findOrderById: port<(id: string) => OrderDto | null>(),
+});
+```
+
+The key is both the adapter method name and the name the use case receives.
+
+## 3. Use case
+
+```ts
+import { OrderFeature } from "./order.feature";
+import { Order } from "./order.aggregate";
+
+export const confirmOrderCommand = async (orderId: string) => {
+  const { findOrderById, saveOrder } = OrderFeature.use();
+
+  const data = await findOrderById(orderId);
+  if (!data) return { success: false as const, error: "Order not found" };
+
+  const order = Order.create(data);
+  order.actions.confirm();
+
+  await saveOrder({ order: order.props });
+
+  return { success: true as const, orderId: order.id };
+};
+```
+
+The use case returns a DTO or a discriminated union. There are no output ports.
+
+## 4. Adapter
+
+```ts
+import type { FeaturePorts } from "@sotajs/core";
+import type { OrderFeature } from "./order.feature";
+
+export class InMemoryOrderAdapter
+  implements FeaturePorts<typeof OrderFeature>
+{
+  private orders = new Map<string, OrderDto>();
+
+  async saveOrder(order: OrderDto) {
+    this.orders.set(order.id, order);
+  }
+
+  async findOrderById(id: string) {
+    return this.orders.get(id) ?? null;
+  }
+}
+```
+
+`FeaturePorts` guarantees that every port is implemented.
+
+## 5. Composition
+
+```ts
+import { defineCore } from "@sotajs/core";
+import { OrderFeature } from "./order.feature";
+import { InMemoryOrderAdapter } from "./in-memory-order.adapter";
+
+export const core = defineCore({
+  orders: OrderFeature,
+}).bind({
+  orders: InMemoryOrderAdapter,
+});
+
+core.validate();
+```
+
+If a port is missing, `validate()` throws before the application starts.
+
+## 6. Call it
+
+```ts
+const result = await confirmOrderCommand(orderId);
+```
+
+The call can come from HTTP, CLI, Telegram, a worker or a test. The use case does not know which.
+
+## Next
+
+- [Domain](/docs/framework/domain/)
+- [Features](/docs/framework/features/)
+- [Composition](/docs/framework/composition/)
+- [HTTP with Hono](/docs/transport/http/)

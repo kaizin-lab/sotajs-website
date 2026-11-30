@@ -1,0 +1,99 @@
+---
+title: Auth and request context
+description: Authentication in presentation, authorization in application.
+draft: false
+---
+
+## Two questions
+
+- **Authentication** — who is this? Presentation or an auth adapter.
+- **Authorization** — what may they do? Application/domain as an explicit check.
+
+Do not hide both inside one middleware.
+
+## Explicit context, no request scope
+
+SotaJS has no request scope. Pass context as an argument.
+
+```ts
+type Actor = {
+  id: string;
+  roles: string[];
+};
+
+type CreateBookingInput = {
+  actor: Actor;
+  roomId: string;
+  start: Date;
+  end: Date;
+};
+```
+
+The use case never reads a global `currentUser`.
+
+## HTTP middleware
+
+```ts
+export const requireActor: MiddlewareHandler<{ Variables: { actor: Actor } }> =
+  async (c, next) => {
+    const header = c.req.header("authorization");
+
+    if (!header?.startsWith("Bearer ")) {
+      return c.json(
+        { error: { code: "UNAUTHENTICATED", message: "Missing token" } },
+        401,
+      );
+    }
+
+    const actor = await authenticateToken(header.slice("Bearer ".length));
+
+    if (!actor) {
+      return c.json(
+        { error: { code: "UNAUTHENTICATED", message: "Invalid token" } },
+        401,
+      );
+    }
+
+    c.set("actor", actor);
+    await next();
+  };
+```
+
+## Route
+
+```ts
+bookingRoutes.post("/", requireActor, zValidator("json", Body), async (c) => {
+  const result = await createBookingCommand({
+    actor: c.get("actor"),
+    ...c.req.valid("json"),
+  });
+
+  return result.success
+    ? c.json(result, 201)
+    : errorResponse(c, 409, "BOOKING_REJECTED", result.error);
+});
+```
+
+## Authorization
+
+Put the rule in the use case or a policy function:
+
+```ts
+if (!input.actor.roles.includes("member")) {
+  return { success: false, error: "Forbidden" };
+}
+```
+
+## Multi-tenancy
+
+Pass `tenantId` explicitly if you need it:
+
+```ts
+type Input = {
+  actor: Actor;
+  tenantId: string;
+  // ...
+};
+```
+
+Do not add request scope to core. The DI store is one per process. Multiple tenant configurations require a separate design decision.

@@ -1,0 +1,82 @@
+---
+title: Testing presentation
+description: Test transports without network or a real database.
+draft: false
+---
+
+Presentation tests verify that a transport calls the right use case and maps the result. Domain rules are tested separately.
+
+## HTTP
+
+```ts
+import { beforeEach, describe, expect, test } from "bun:test";
+import { defineCore, resetDI } from "@sotajs/core";
+import { BookingFeature } from "../application/booking.feature";
+import { InMemoryBookingAdapter } from "../infrastructure";
+import { createHttpApp } from "./presentation/http/app";
+
+let app: ReturnType<typeof createHttpApp>;
+
+beforeEach(() => {
+  resetDI();
+
+  defineCore({ booking: BookingFeature })
+    .bind({ booking: InMemoryBookingAdapter })
+    .validate();
+
+  app = createHttpApp();
+});
+```
+
+```ts
+test("creates a booking", async () => {
+  const response = await app.request("/bookings", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+
+  expect(response.status).toBe(201);
+
+  const body = await response.json();
+  expect(body.success).toBe(true);
+});
+```
+
+## What to assert
+
+1. Success status and response shape.
+2. Invalid input → 400.
+3. Business conflict → 409.
+4. Not found → 404.
+5. Unknown route → 404 JSON.
+6. Auth missing → 401, forbidden → 403.
+7. Use case not called when input is invalid.
+
+## CLI
+
+Pass a fake `io`:
+
+```ts
+const out: string[] = [];
+const io = { log: (m: string) => out.push(m), error: (m: string) => out.push(m) };
+
+const code = await runCli(["create", ...], io);
+expect(code).toBe(0);
+```
+
+## Telegram
+
+Pass a fake context:
+
+```ts
+const ctx = { from: { id: 123 }, replies: [], reply(text: string) { this.replies.push(text); } };
+```
+
+## Rules
+
+- Do not start a real server.
+- Do not use a real database.
+- Do not duplicate domain tests through HTTP.
+- Always `resetDI()` between scenarios.
+- Test your mapping, not Hono/grammy internals.

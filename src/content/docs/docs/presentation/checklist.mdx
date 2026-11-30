@@ -1,0 +1,45 @@
+---
+title: Presentation checklist
+description: Apply this to any driving adapter.
+draft: false
+---
+
+## Dependencies
+
+- [ ] Presentation imports application use cases and DTOs.
+- [ ] Presentation does not import infrastructure.
+- [ ] Presentation does not import `core` (except the composition root).
+- [ ] Presentation does not call `Feature.use()`.
+- [ ] Presentation contains no business rules.
+
+## Request handling
+
+- [ ] Input is validated at the transport boundary.
+- [ ] The use case is called once.
+- [ ] The result is mapped to the transport format.
+- [ ] Expected errors map to explicit codes/statuses.
+- [ ] Unexpected errors are logged without stack traces leaking.
+- [ ] Auth extracts identity and passes it explicitly.
+- [ ] Tenant/request context is explicit, not ambient.
+
+## Lifecycle
+
+- [ ] `core.validate()` runs before the transport starts.
+- [ ] `core.dispose()` runs on graceful shutdown.
+- [ ] Healthcheck exists.
+- [ ] No global state except the DI store.
+
+## Tests
+
+- [ ] Success scenario.
+- [ ] Invalid input.
+- [ ] Business conflict.
+- [ ] Not found.
+- [ ] No real network or database.
+- [ ] `resetDI()` between scenarios.
+
+## Do not
+
+- [ ] Create an "integration adapter" between Hono/CLI and core.
+- [ ] Add request scope to core.
+- [ ] Introduce a shared transport abstraction before 2–3 real cases.

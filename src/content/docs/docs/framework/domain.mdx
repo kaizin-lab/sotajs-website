@@ -1,0 +1,87 @@
+---
+title: Domain
+description: Aggregates, entities, value objects and branded IDs.
+sidebar:
+  order: 1
+draft: false
+---
+
+SotaJS gives you four domain building blocks. They are plain TypeScript classes underneath, with validation and state protection.
+
+| Building block | Use it when |
+|---|---|
+| `createEntity` | The object has identity and a lifecycle. |
+| `createValueObject` | The object is defined by its attributes, not identity. |
+| `createAggregate` | Several objects must change together under one invariant boundary. |
+| `createBrandedId` | A `string` needs a compile-time identity. |
+
+## Validation
+
+Every factory accepts one of:
+
+- `schema` — Zod or Valibot (`.parse()`);
+- `type` — ArkType (callable, fastest);
+- `validate` — any function `(data: unknown) => TProps`.
+
+```ts
+const User = createEntity({
+  schema: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    status: z.enum(["active", "inactive"]),
+  }),
+  actions: {
+    deactivate: (props) => {
+      props.status = "inactive";
+    },
+  },
+  invariants: [
+    (props) => {
+      if (props.status === "inactive" && !props.name) {
+        throw new Error("Inactive user must have a name");
+      }
+    },
+  ],
+});
+```
+
+## Invariants
+
+Invariants run on `create()` and after every action. If an action breaks an invariant, the action throws and the state is not committed.
+
+For cross-entity rules, use an aggregate. For single-object rules, an entity is enough.
+
+## Actions and auto-setters
+
+Entities created from a Zod schema get `set<Field>()` auto-setters. Explicit actions are for business operations.
+
+```ts
+const user = User.create({ id, name: "Alice", status: "active" });
+
+user.actions.setName("Bob"); // auto-setter
+user.actions.deactivate();   // explicit action
+```
+
+## Computed properties
+
+```ts
+const User = createEntity({
+  schema: UserSchema,
+  actions: {},
+  computed: {
+    displayName: (props) => props.name.trim(),
+  },
+});
+
+user.displayName; // derived, not stored
+```
+
+## Read more
+
+- [Core concepts](/docs/core-concepts/)
+- [Creating entities](/docs/guides/creating-entities/)
+- [Actions](/docs/guides/actions/)
+- [Invariants](/docs/guides/invariants/)
+- [Value objects](/docs/guides/value-objects/)
+- [Branded IDs](/docs/guides/branded-ids/)
+- [Aggregates](/docs/guides/aggregates/)

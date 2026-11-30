@@ -1,0 +1,165 @@
+---
+title: HTTP with Hono
+description: A thin driving adapter for HTTP on Hono.
+draft: false
+---
+
+HTTP is a **driving adapter**. It imports use cases and calls them. It does not need `FeaturePorts`, `bind` or a separate integration adapter.
+
+```text
+Hono → use case → port ← driven adapter
+```
+
+## Install
+
+```bash
+bun add hono @hono/zod-validator
+# Node:
+bun add @hono/node-server
+```
+
+Hono is a dependency of the presentation layer, not of `@sotajs/core`.
+
+## Routes
+
+```ts
+// presentation/http/booking.routes.ts
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
+
+import { createBookingCommand } from "../../application";
+import { errorResponse } from "./errors";
+
+const CreateBookingBody = z.object({
+  roomId: z.string().min(1),
+  userId: z.string().min(1),
+  start: z.coerce.date(),
+  end: z.coerce.date(),
+});
+
+export const bookingRoutes = new Hono();
+
+bookingRoutes.post(
+  "/",
+  zValidator("json", CreateBookingBody, (result, c) => {
+    if (!result.success) {
+      return errorResponse(c, 400, "VALIDATION_ERROR", "Invalid request body");
+    }
+  }),
+  async (c) => {
+    const result = await createBookingCommand(c.req.valid("json"));
+
+    if (!result.success) {
+      return errorResponse(c, 409, "BOOKING_REJECTED", result.error);
+    }
+
+    return c.json(result, 201);
+  },
+);
+```
+
+The route does three things: validate transport input, call a use case, map the result.
+
+## App
+
+```ts
+// presentation/http/app.ts
+import { Hono } from "hono";
+import { bookingRoutes } from "./booking.routes";
+
+export function createHttpApp() {
+  const app = new Hono();
+
+  app.get("/health", (c) => c.json({ status: "ok" }));
+  app.route("/bookings", bookingRoutes);
+
+  app.notFound((c) =>
+    c.json({ error: { code: "NOT_FOUND", message: "Route not found" } }, 404),
+  );
+
+  app.onError((error, c) => {
+    console.error(error);
+    return c.json(
+      { error: { code: "INTERNAL_ERROR", message: "Internal server error" } },
+      500,
+    );
+  });
+
+  return app;
+}
+```
+
+`createHttpApp()` does not import `core`.
+
+## Composition root
+
+```ts
+// http.composition.ts
+import { core } from "../booking/booking.composition";
+import { createHttpApp } from "./presentation/http/app";
+
+core.validate();
+
+export const app = createHttpApp();
+export { core };
+```
+
+## Bun
+
+```ts
+import { app, core } from "./http.composition";
+
+const server = Bun.serve({ port: 3000, fetch: app.fetch });
+
+async function shutdown() {
+  await server.stop();
+  await core.dispose();
+  process.exit(0);
+}
+
+process.on("SIGTERM", () => void shutdown());
+```
+
+## Node
+
+```ts
+import { serve } from "@hono/node-server";
+import { app, core } from "./http.composition";
+
+const server = serve({ fetch: app.fetch, port: 3000 });
+
+server.close(async () => {
+  await core.dispose();
+});
+```
+
+## Tests
+
+```ts
+const response = await app.request("/bookings", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(input),
+});
+
+expect(response.status).toBe(201);
+```
+
+No real port, no network.
+
+## Rules
+
+- Presentation may import application.
+- Presentation must not import infrastructure or `core`.
+- Routes do not call `Feature.use()`.
+- Routes contain no business rules.
+- Auth middleware extracts identity; the use case receives it explicitly.
+- Map errors in presentation.
+
+## Reference
+
+- [Booking HTTP example](https://github.com/kaizin-lab/sotajs/tree/main/examples/booking-http)
+- [Error mapping](/docs/presentation/errors/)
+- [Testing presentation](/docs/presentation/testing/)
+- [Lifecycle](/docs/presentation/lifecycle/)
