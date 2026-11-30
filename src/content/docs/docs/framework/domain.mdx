@@ -1,12 +1,241 @@
 ---
 title: Domain
-description: Aggregates, entities, value objects and branded IDs.
+description: Pure business logic with a Redux-like mental model and tests without mocks.
 sidebar:
   order: 1
 draft: false
 ---
 
-SotaJS gives you four domain building blocks. They are plain TypeScript classes underneath, with validation and state protection.
+The domain layer is where business rules live. It is the one layer that should be **fully unit-testable without a database, HTTP, a framework or mocks**.
+
+:::tip[Rule of thumb]
+If testing a business rule requires a database, an HTTP request or a mock, the rule is in the wrong layer.
+:::
+
+## The problem domain solves
+
+Without a domain layer, the same rule spreads across controllers, services and jobs:
+
+```ts
+// OrderService.ts
+async confirmOrder(orderId) {
+  const order = await db.orders.find(orderId);
+
+  // Is this check here? Maybe.
+  // Is it in RefundService too? Probably not.
+  order.status = "confirmed";
+  await db.orders.save(order);
+}
+```
+
+Now the rule "only a paid order can be confirmed" is duplicated, untested and easy to bypass.
+
+The domain layer makes the rule explicit and keeps it in one place.
+
+## The Redux mental model
+
+Dan Abramov made Redux understandable by reducing it to one idea:
+
+```text
+(state, action) => nextState
+```
+
+A reducer is a pure function. State is read-only. Changes happen through named actions. Tests are trivial because there is no database, network or framework.
+
+SotaJS domain objects follow the same mental model:
+
+```text
+(props, action) => next props
+```
+
+- an **aggregate** or **entity** is a small state machine;
+- **actions** are named state transitions;
+- **invariants** are guards that run before the new state is committed;
+- **computed** properties are selectors;
+- a domain test is `create → action → expect`.
+
+| Redux | SotaJS domain |
+|---|---|
+| `reducer(state, action)` | `aggregate.actions.confirm()` |
+| read-only `state` | read-only `props` |
+| action type | action method name |
+| selector | computed property |
+| `dispatch(action)` | use case calls the action |
+| store | repository/adapter, outside the domain |
+| middleware | adapters/presentation, outside the domain |
+
+There is one important difference: Redux manages global application state. A SotaJS aggregate manages one local transactional state. There is no global store inside the domain.
+
+## Three rules
+
+### 1. Domain has no I/O
+
+No database. No HTTP. No Telegram. No filesystem. No `fetch`. No `console.log`. No reading `process.env`.
+
+If a rule needs external data, pass it in as an argument.
+
+```ts
+// Good: deterministic
+order.actions.cancel(reason, cancelledAt);
+
+// Bad: hidden dependency on the clock
+order.actions.cancel(reason, new Date());
+```
+
+### 2. State changes only through actions
+
+Outside code reads `props`. It does not mutate it.
+
+```ts
+const order = Order.create(data);
+
+order.props.status; // read
+order.actions.confirm(); // write through a named transition
+```
+
+Each action has a business name. `confirm()`, `cancel()`, `pay()` — not `setStatus()` for rules.
+
+### 3. Invariants run on every entry and after every action
+
+An invariant is a business rule that must always hold.
+
+```ts
+const Order = createAggregate({
+  name: "Order",
+  schema: OrderSchema,
+  invariants: [
+    (props) => {
+      if (props.status === "confirmed" && props.paidAmount === 0) {
+        throw new Error("Cannot confirm an unpaid order");
+      }
+    },
+  ],
+  actions: {
+    confirm: (props) => {
+      props.status = "confirmed";
+    },
+  },
+});
+```
+
+If an action breaks an invariant, it throws and the state is not committed.
+
+## Test it like a reducer
+
+This is the whole point of the domain layer: tests are cheap.
+
+```ts
+import { describe, expect, test } from "bun:test";
+
+describe("Order", () => {
+  test("cannot be confirmed before payment", () => {
+    const order = Order.create({
+      id: "order-1",
+      status: "pending",
+      paidAmount: 0,
+      total: 100,
+    });
+
+    expect(() => order.actions.confirm()).toThrow(
+      "Cannot confirm an unpaid order",
+    );
+  });
+
+  test("can be confirmed after payment", () => {
+    const order = Order.create({
+      id: "order-1",
+      status: "pending",
+      paidAmount: 100,
+      total: 100,
+    });
+
+    order.actions.confirm();
+
+    expect(order.props.status).toBe("confirmed");
+  });
+});
+```
+
+No database. No HTTP. No mocks. No `async`. The test runs in milliseconds and describes the business rule directly.
+
+## What belongs to the domain
+
+**Belongs:**
+
+- invariants and business rules;
+- state transitions;
+- calculations and pricing rules;
+- policies (cancellation, refund, discount);
+- value objects and branded IDs;
+- domain events.
+
+**Does not belong:**
+
+- SQL and ORM calls;
+- HTTP, Telegram, CLI or queue code;
+- authentication and authorization transport;
+- logging, metrics and tracing;
+- retries, rate limiting and transactions;
+- reading env/config;
+- generating random IDs or reading the clock directly.
+
+ID generation and time can be passed in from the use case, which keeps the domain deterministic and testable.
+
+## Where use cases fit
+
+A use case orchestrates I/O. The domain does not.
+
+```text
+HTTP / CLI / bot
+      ↓
+   use case
+      ↓
+aggregate (pure business logic)
+      ↓
+   port
+      ↓
+ driven adapter (DB / API / queue)
+```
+
+The use case is like `dispatch`: it loads the aggregate, calls an action, saves the result. The aggregate is like the reducer: it decides whether the transition is valid.
+
+```ts
+export const confirmOrderCommand = async (orderId: string) => {
+  const { findOrderById, saveOrder } = OrderFeature.use();
+
+  const data = await findOrderById(orderId);
+  if (!data) return { success: false as const, error: "Order not found" };
+
+  const order = Order.create(data);
+  order.actions.confirm(); // pure business rule
+  await saveOrder({ order: order.props });
+
+  return { success: true as const, orderId: order.id };
+};
+```
+
+## Common mistakes
+
+- **Anemic model.** A DTO plus a service with all the logic. The domain becomes a data bag.
+- **Framework leakage.** Importing ORM, HTTP or decorators into domain objects.
+- **Business logic in controllers.** The rule is untestable without transport.
+- **Repositories inside domain.** Domain objects should not know how they are stored.
+- **Hidden time/randomness.** `new Date()` and `crypto.randomUUID()` inside an action make tests flaky and non-deterministic.
+- **Testing through HTTP.** If you test a business rule through a route, you test the route, not the rule.
+
+## Start small
+
+Do not model the whole business upfront.
+
+1. Pick one rule that is easy to get wrong.
+2. Write a failing domain test.
+3. Add an action and an invariant.
+4. Add a use case that loads, calls and saves.
+5. Add an adapter only when you need real infrastructure.
+
+This is how Redux teaches reducers: one action, one transition, one test. The domain layer works the same way.
+
+## Building blocks
 
 | Building block | Use it when |
 |---|---|
@@ -85,3 +314,4 @@ user.displayName; // derived, not stored
 - [Value objects](/docs/guides/value-objects/)
 - [Branded IDs](/docs/guides/branded-ids/)
 - [Aggregates](/docs/guides/aggregates/)
+- [Testing presentation](/docs/presentation/testing/)
