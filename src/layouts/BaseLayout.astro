@@ -6,6 +6,8 @@ export interface Props {
   description?: string;
 }
 const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const home = base || "/";
 ---
 
 <!doctype html>
@@ -18,18 +20,18 @@ const { title, description } = Astro.props;
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/svg+xml" href={`${Astro.site?.toString() ?? "/"}favicon.svg`} />
+  <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
 </head>
 <body class="min-h-screen flex flex-col">
   <nav class="fixed top-0 inset-x-0 z-50 h-14 border-b border-border-muted bg-bg-root/80 backdrop-blur-md">
     <div class="max-w-[960px] mx-auto h-full flex items-center justify-between px-6">
-      <a href={Astro.site?.toString() ?? "/"} class="flex items-center gap-2 font-semibold text-text-primary no-underline hover:text-accent transition-colors">
+      <a href={home} class="flex items-center gap-2 font-semibold text-text-primary no-underline hover:text-accent transition-colors">
         <span class="text-accent font-mono text-lg">◇</span>
         <span class="tracking-tight">SotaJS</span>
       </a>
       <div class="flex items-center gap-6 text-sm">
-        <a href="/docs/" class="text-text-secondary hover:text-text-primary transition-colors">Docs</a>
-        <a href="/docs/api/entity/" class="text-text-secondary hover:text-text-primary transition-colors">API</a>
+        <a href={`${base}/docs/`} class="text-text-secondary hover:text-text-primary transition-colors">Docs</a>
+        <a href={`${base}/docs/api/entity/`} class="text-text-secondary hover:text-text-primary transition-colors">API</a>
         <a href="https://github.com/kaizin-lab/sotajs" class="text-text-secondary hover:text-text-primary transition-colors" target="_blank">GitHub</a>
       </div>
     </div>

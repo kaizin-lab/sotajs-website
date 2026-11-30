@@ -30,6 +30,11 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # Default project Pages URL. For a custom domain, set:
+          # SITE_URL=https://example.com SITE_BASE=/ and add public/CNAME.
+          SITE_URL: https://kaizin-lab.github.io
+          SITE_BASE: /sotajs-website
 
       - name: Deploy to gh-pages
         uses: JamesIves/github-pages-deploy-action@v4

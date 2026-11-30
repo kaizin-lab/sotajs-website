@@ -3,10 +3,17 @@ import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
+import prefixBaseLinks from "./src/plugins/prefix-base-links.mjs";
+
+const site = process.env.SITE_URL ?? "https://kaizin-lab.github.io";
+const base = process.env.SITE_BASE ?? "/sotajs-website";
 
 export default defineConfig({
-  site: "https://sotajs.kaizin.pro",
-  base: "/",
+  site,
+  base,
+  markdown: {
+    remarkPlugins: [[prefixBaseLinks, { base }]],
+  },
   integrations: [
     starlight({
       title: "SotaJS",
@@ -82,7 +89,7 @@ export default defineConfig({
         },
       ],
     }),
-    mdx(),
+    mdx({ remarkPlugins: [[prefixBaseLinks, { base }]] }),
     sitemap(),
   ],
   vite: { plugins: [tailwindcss()] },
